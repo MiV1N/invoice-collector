@@ -1,6 +1,8 @@
 // Cloudflare Worker 版本：API + 静态页面 + R2 对象存储
 // R2 key 布局：archive/<recordId>/<文件名>，archive/<recordId>/info.txt
 
+import { zipSync } from 'fflate';
+
 const PREFIX = 'archive/';
 const INFO_FILE = 'info.txt';
 const ALLOWED_EXTENSIONS = new Set(['pdf', 'png', 'jpg', 'jpeg', 'gif', 'bmp']);
@@ -105,6 +107,16 @@ function infoFromMetadata(metadata) {
     company: metadata.company || '',
     amount: metadata.amount || '',
     remark: metadata.remark || '',
+    used: metadata.used === '1' || metadata.used === 'true',
+    usageRemark: metadata.usageRemark || '',
+  };
+}
+
+function usageFromInfoObject(infoObject) {
+  const metadata = infoObject?.customMetadata || {};
+  return {
+    used: metadata.used === '1' || metadata.used === 'true',
+    usageRemark: metadata.usageRemark || '',
   };
 }
 
@@ -183,6 +195,8 @@ async function getAllRecords(env) {
       company: dirInfo.company,
       name: info.name || '',
       remark: info.remark || '',
+      used: !!info.used,
+      usageRemark: info.usageRemark || '',
       files,
       isComplete:
         files['发票'].length > 0 &&
@@ -478,15 +492,27 @@ async function handleUpload(request, env) {
     existingNames.push(filename);
   }
 
+  const priorUsage = usageFromInfoObject(
+    existing.find((object) => object.key === keyFor(recordId, INFO_FILE)),
+  );
   const infoText =
     `姓名: ${name}\n` +
     `开票方名称: ${company}\n` +
     `金额: ${amount}\n` +
-    (remark ? `备注: ${remark}\n` : '');
+    (remark ? `备注: ${remark}\n` : '') +
+    (priorUsage.used ? '已使用: 是\n' : '') +
+    (priorUsage.usageRemark ? `使用备注: ${priorUsage.usageRemark}\n` : '');
 
   await env.BUCKET.put(keyFor(recordId, INFO_FILE), infoText, {
     httpMetadata: { contentType: 'text/plain; charset=utf-8' },
-    customMetadata: { name, company, amount, remark: remark.slice(0, 1000) },
+    customMetadata: {
+      name,
+      company,
+      amount,
+      remark: remark.slice(0, 1000),
+      used: priorUsage.used ? '1' : '0',
+      usageRemark: priorUsage.usageRemark.slice(0, 1000),
+    },
   });
 
   return json({ success: true, message: `文件已归档到: ${recordId}`, record_id: recordId });
@@ -532,17 +558,104 @@ async function handleUpdateInfo(request, env) {
     return json({ success: false, message: '记录不存在' }, 404);
   }
 
+  const objects = await listObjects(env, keyFor(recordId, ''));
+  const priorUsage = usageFromInfoObject(
+    objects.find((object) => object.key === keyFor(recordId, INFO_FILE)),
+  );
   const infoText =
     `姓名: ${name}\n` +
     `开票方名称: ${company}\n` +
     `金额: ${amount}\n` +
-    (remark ? `备注: ${remark}\n` : '');
+    (remark ? `备注: ${remark}\n` : '') +
+    (priorUsage.used ? '已使用: 是\n' : '') +
+    (priorUsage.usageRemark ? `使用备注: ${priorUsage.usageRemark}\n` : '');
 
   await env.BUCKET.put(keyFor(recordId, INFO_FILE), infoText, {
     httpMetadata: { contentType: 'text/plain; charset=utf-8' },
-    customMetadata: { name, company, amount, remark: remark.slice(0, 1000) },
+    customMetadata: {
+      name,
+      company,
+      amount,
+      remark: remark.slice(0, 1000),
+      used: priorUsage.used ? '1' : '0',
+      usageRemark: priorUsage.usageRemark.slice(0, 1000),
+    },
   });
   return json({ success: true, message: '信息已更新' });
+}
+
+async function handleMarkUsed(request, env) {
+  const form = await request.formData();
+  const recordId = safeSegment(String(form.get('record_id') ?? '').trim());
+  const usedFlag = String(form.get('used') ?? '').toLowerCase();
+  const used = ['1', 'true', 'on', 'yes', '是'].includes(usedFlag);
+  const usageRemark = String(form.get('usage_remark') ?? '').trim();
+
+  if (!recordId) {
+    return json({ success: false, message: '参数不完整' }, 400);
+  }
+
+  const objects = await listObjects(env, keyFor(recordId, ''));
+  const infoObject = objects.find((object) => object.key === keyFor(recordId, INFO_FILE));
+  if (!infoObject) {
+    return json({ success: false, message: '记录不存在' }, 404);
+  }
+
+  let info = infoFromMetadata(infoObject.customMetadata);
+  if (!info) {
+    const body = await env.BUCKET.get(infoObject.key);
+    if (body) info = parseInfo(await body.text());
+  }
+  info = info || {};
+
+  const name = info.name || '';
+  const company = info.company || '';
+  const amount = info.amount || '';
+  const remark = info.remark || '';
+  const infoText =
+    `姓名: ${name}\n` +
+    `开票方名称: ${company}\n` +
+    `金额: ${amount}\n` +
+    (remark ? `备注: ${remark}\n` : '') +
+    (used ? '已使用: 是\n' : '') +
+    (usageRemark ? `使用备注: ${usageRemark}\n` : '');
+
+  await env.BUCKET.put(keyFor(recordId, INFO_FILE), infoText, {
+    httpMetadata: { contentType: 'text/plain; charset=utf-8' },
+    customMetadata: {
+      name,
+      company,
+      amount,
+      remark: remark.slice(0, 1000),
+      used: used ? '1' : '0',
+      usageRemark: usageRemark.slice(0, 1000),
+    },
+  });
+
+  return json({ success: true, used, usageRemark });
+}
+
+async function handleDownloadRecord(env, recordId) {
+  const objects = await listObjects(env, keyFor(recordId, ''));
+  if (objects.length === 0) {
+    return json({ success: false, message: '记录不存在' }, 404);
+  }
+
+  const entries = {};
+  for (const object of objects) {
+    const filename = object.key.slice(keyFor(recordId, '').length);
+    const body = await env.BUCKET.get(object.key);
+    if (!body || !('body' in body)) continue;
+    entries[filename === INFO_FILE ? '信息.txt' : filename] = new Uint8Array(await body.arrayBuffer());
+  }
+
+  const zipped = zipSync(entries, { level: 0 });
+  const headers = new Headers();
+  headers.set('Content-Type', 'application/zip');
+  headers.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(`${recordId}.zip`)}`);
+  headers.set('Content-Length', String(zipped.byteLength));
+
+  return new Response(zipped, { headers });
 }
 
 async function handleServeFile(request, env, recordId, filename) {
@@ -640,6 +753,16 @@ export default {
         return record ? json(record) : json({ error: 'Record not found' }, 404);
       }
 
+      const downloadMatch = path.match(/^\/download-record\/([^/]+)$/);
+      if (downloadMatch && request.method === 'GET') {
+        if (!adminUnlocked) {
+          return json({ success: false, message: '请输入管理密码以下载整单文件' }, 403);
+        }
+        const recordId = safeSegment(decodeURIComponent(downloadMatch[1]));
+        if (!recordId) return json({ error: 'Invalid record id' }, 400);
+        return await handleDownloadRecord(env, recordId);
+      }
+
       const fileMatch = path.match(/^\/file\/([^/]+)\/(.+)$/);
       if (fileMatch && request.method === 'GET') {
         if (!adminUnlocked) {
@@ -667,6 +790,12 @@ export default {
           return json({ success: false, message: '请输入管理密码以删除记录' }, 403);
         }
         return await handleDeleteRecord(request, env);
+      }
+      if (path === '/mark-used' && request.method === 'POST') {
+        if (!adminUnlocked) {
+          return json({ success: false, message: '请输入管理密码以标记使用情况' }, 403);
+        }
+        return await handleMarkUsed(request, env);
       }
       if (path === '/update-info' && request.method === 'POST') {
         return await handleUpdateInfo(request, env);

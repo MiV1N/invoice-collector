@@ -114,30 +114,71 @@
             background: #dee2e6;
         }
 
-        .admin-bar {
+        /* Admin icon + popover */
+        .admin-fab {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 60;
+            width: 44px;
+            height: 44px;
+            padding: 0;
+            border-radius: 50%;
+            font-size: 20px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+        }
+
+        .admin-popover {
+            position: fixed;
+            top: 68px;
+            right: 16px;
+            z-index: 61;
+            width: 270px;
+            max-width: calc(100vw - 32px);
+            background: #fff;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+            display: none;
+        }
+
+        .admin-popover.open {
+            display: block;
+        }
+
+        .admin-popover h3 {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .admin-popover input {
+            width: 100%;
+            padding: 10px 12px;
+            font-size: 14px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+        }
+
+        .admin-popover button {
             margin-top: 10px;
-            padding-top: 10px;
-            border-top: 1px dashed #e0e0e0;
-        }
-
-        .admin-bar .admin-title {
-            font-size: 12px;
-            color: #888;
-            margin-bottom: 6px;
-        }
-
-        .admin-bar.locked .filter-row input {
-            background: #fafafa;
         }
 
         .admin-status {
             font-size: 12px;
-            margin-top: 6px;
+            margin-top: 8px;
             color: #dc3545;
+            text-align: center;
         }
 
         .admin-status.unlocked {
             color: #28a745;
+        }
+
+        .sidebar-toggle,
+        .sidebar-close {
+            display: none;
         }
 
         .sidebar-content {
@@ -269,6 +310,25 @@
         .tree-item.selected .amount,
         .tree-item.selected .name {
             color: rgba(255, 255, 255, 0.9);
+        }
+
+        .tree-item .used-badge {
+            margin-left: 6px;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: #d4edda;
+            color: #155724;
+            font-size: 11px;
+        }
+
+        .tree-item .record-download {
+            float: right;
+            width: auto;
+            min-width: 30px;
+            padding: 4px 8px;
+            margin: -2px 0 0 6px;
+            font-size: 13px;
+            border-radius: 6px;
         }
 
         .tree-item .status {
@@ -507,6 +567,44 @@
             color: #856404;
         }
 
+        .usage-panel {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px dashed #e0c058;
+            display: none;
+        }
+
+        .usage-panel label {
+            font-size: 12px;
+            color: #856404;
+        }
+
+        .usage-panel .usage-check {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .usage-panel .usage-check input {
+            width: 18px;
+            height: 18px;
+        }
+
+        .usage-panel textarea {
+            width: 100%;
+            font-size: 14px;
+            padding: 10px;
+            border: 1px solid #e0c058;
+            border-radius: 8px;
+            box-sizing: border-box;
+            resize: vertical;
+        }
+
+        .usage-panel button {
+            margin-top: 8px;
+        }
+
         .existing-files {
             margin-top: 15px;
         }
@@ -577,9 +675,65 @@
             }
 
             .sidebar {
-                width: 100%;
-                max-height: 42vh;
-                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+                position: fixed;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                z-index: 50;
+                width: min(88vw, 360px);
+                max-height: none;
+                transform: translateX(-100%);
+                transition: transform 0.25s ease;
+                box-shadow: 4px 0 20px rgba(0, 0, 0, 0.25);
+            }
+
+            body.sidebar-open .sidebar {
+                transform: translateX(0);
+            }
+
+            .sidebar-backdrop {
+                display: none;
+                position: fixed;
+                inset: 0;
+                z-index: 45;
+                background: rgba(0, 0, 0, 0.45);
+            }
+
+            body.sidebar-open .sidebar-backdrop {
+                display: block;
+            }
+
+            .sidebar-toggle {
+                display: flex;
+                position: fixed;
+                top: 16px;
+                left: 16px;
+                z-index: 40;
+                width: auto;
+                min-height: 44px;
+                padding: 0 14px;
+                align-items: center;
+                gap: 6px;
+                font-size: 14px;
+            }
+
+            .sidebar-close {
+                display: block;
+                position: absolute;
+                top: 14px;
+                right: 14px;
+                width: 34px;
+                min-height: 34px;
+                height: 34px;
+                padding: 0;
+                border-radius: 50%;
+                background: #e9ecef;
+                color: #495057;
+                font-size: 18px;
+            }
+
+            .sidebar-header h2 {
+                padding-right: 40px;
             }
 
             .sidebar-header {
@@ -613,7 +767,7 @@
             }
 
             .main-content {
-                padding: 12px;
+                padding: 72px 12px 12px;
                 overflow-y: visible;
             }
 
@@ -663,9 +817,22 @@
     </style>
 </head>
 <body>
+    <button type="button" class="sidebar-toggle" id="sidebarToggle">📋 记录</button>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Admin icon -->
+    <button type="button" class="admin-fab" id="adminFab" title="管理权限">🔒</button>
+    <div class="admin-popover" id="adminPopover">
+        <h3>🔐 管理权限</h3>
+        <input type="password" id="adminPassword" placeholder="输入管理密码">
+        <button type="button" id="unlockAdmin">解锁</button>
+        <div class="admin-status" id="adminStatus">未解锁：仅可查看和上传</div>
+    </div>
+
     <!-- Sidebar -->
     <div class="sidebar">
         <div class="sidebar-header">
+            <button type="button" class="sidebar-close" id="sidebarClose" aria-label="关闭">×</button>
             <h2>📋 发票记录</h2>
             <div class="total-amount">
                 <span id="totalAmountLabel">总金额</span>
@@ -679,14 +846,6 @@
                 <input type="number" id="amountFilter" min="0" step="0.01" placeholder="最小金额，如 100">
                 <button type="button" id="applyAmountFilter">筛选</button>
                 <button type="button" class="ghost" id="clearAmountFilter">清除</button>
-            </div>
-            <div class="admin-bar locked" id="adminBar">
-                <div class="admin-title">管理权限（下载 / 删除）</div>
-                <div class="filter-row">
-                    <input type="password" id="adminPassword" placeholder="输入管理密码">
-                    <button type="button" id="unlockAdmin">解锁</button>
-                </div>
-                <div class="admin-status" id="adminStatus">未解锁：仅可查看和上传</div>
             </div>
         </div>
         <div class="sidebar-content" id="treeContent">
@@ -704,6 +863,15 @@
                 <p>正在编辑现有记录，可以添加新文件或删除已有文件</p>
                 <button type="button" class="secondary" onclick="exitEditMode()">退出编辑</button>
                 <button type="button" class="danger" id="deleteRecordBtn" style="display: none;" onclick="deleteRecord()">删除整条记录</button>
+                <div class="usage-panel" id="usagePanel">
+                    <div class="usage-check">
+                        <input type="checkbox" id="usedCheckbox">
+                        <label for="usedCheckbox">标记为已使用</label>
+                    </div>
+                    <label for="usageRemark">使用记录备注（可为空）</label>
+                    <textarea id="usageRemark" rows="2" placeholder="例如：已用于 12 月报销"></textarea>
+                    <button type="button" class="secondary" id="saveUsageBtn">保存使用标记</button>
+                </div>
             </div>
 
             <form id="invoiceForm">
@@ -846,6 +1014,16 @@
 
         function setupAdminUnlock() {
             const input = document.getElementById('adminPassword');
+            const popover = document.getElementById('adminPopover');
+            const fab = document.getElementById('adminFab');
+
+            fab.addEventListener('click', (event) => {
+                event.stopPropagation();
+                popover.classList.toggle('open');
+            });
+            popover.addEventListener('click', (event) => event.stopPropagation());
+            document.addEventListener('click', () => popover.classList.remove('open'));
+
             const unlock = async () => {
                 const password = input.value;
                 if (!password) {
@@ -863,6 +1041,7 @@
                     if (result.success) {
                         adminUnlocked = true;
                         input.value = '';
+                        popover.classList.remove('open');
                         updateAdminUI();
                         showMessage('管理权限已解锁', 'success');
                     } else {
@@ -878,6 +1057,21 @@
             });
         }
 
+        function setupSidebarToggle() {
+            document.getElementById('sidebarToggle').addEventListener('click', () => {
+                document.body.classList.add('sidebar-open');
+            });
+            document.getElementById('sidebarClose').addEventListener('click', closeSidebar);
+            document.getElementById('sidebarBackdrop').addEventListener('click', closeSidebar);
+            window.addEventListener('resize', () => {
+                if (window.innerWidth > 600) closeSidebar();
+            });
+        }
+
+        function closeSidebar() {
+            document.body.classList.remove('sidebar-open');
+        }
+
         async function checkAdminStatus() {
             try {
                 const response = await fetch(getApiUrl('/admin/status'));
@@ -890,12 +1084,15 @@
         }
 
         function updateAdminUI() {
-            const bar = document.getElementById('adminBar');
             const status = document.getElementById('adminStatus');
-            bar.classList.toggle('locked', !adminUnlocked);
+            const fab = document.getElementById('adminFab');
+            fab.textContent = adminUnlocked ? '🔓' : '🔒';
+            fab.title = adminUnlocked ? '管理权限已解锁' : '点击输入管理密码';
             status.textContent = adminUnlocked ? '已解锁：可下载 / 删除' : '未解锁：仅可查看和上传';
             status.classList.toggle('unlocked', adminUnlocked);
             document.getElementById('deleteRecordBtn').style.display = adminUnlocked ? 'inline-block' : 'none';
+            document.getElementById('usagePanel').style.display = adminUnlocked ? 'block' : 'none';
+            renderTree();
             if (currentRecordData) {
                 showExistingFiles(currentRecordData.files);
             }
@@ -906,6 +1103,8 @@
             setupFilterToggle();
             setupAmountFilter();
             setupAdminUnlock();
+            setupSidebarToggle();
+            document.getElementById('saveUsageBtn').addEventListener('click', saveUsage);
             checkAdminStatus();
             loadRecords();
         });
@@ -1012,10 +1211,30 @@
                         <span class="company">${escapeHtml(record.company)}</span>
                         <span class="amount">¥${formatAmount(record.amount)}</span>
                         <span class="name">${escapeHtml(record.name || '未填写')}</span>
+                        ${record.used ? '<span class="used-badge">已使用</span>' : ''}
                         ${missingTypes.length > 0 ? `<span class="status missing">缺${missingTypes.join(',')}</span>` : ''}
                     `;
+                    if (record.usageRemark) {
+                        item.title = `使用备注：${record.usageRemark}`;
+                    }
 
-                    item.addEventListener('click', () => selectRecord(record, item));
+                    if (adminUnlocked) {
+                        const downloadButton = document.createElement('button');
+                        downloadButton.type = 'button';
+                        downloadButton.className = 'record-download';
+                        downloadButton.textContent = '⬇';
+                        downloadButton.title = '下载该记录全部文件（ZIP）';
+                        downloadButton.addEventListener('click', (event) => {
+                            event.stopPropagation();
+                            window.location.href = getApiUrl(`/download-record/${encodeURIComponent(record.id)}`);
+                        });
+                        item.appendChild(downloadButton);
+                    }
+
+                    item.addEventListener('click', () => {
+                        closeSidebar();
+                        selectRecord(record, item);
+                    });
 
                     itemsDiv.appendChild(item);
                 });
@@ -1041,6 +1260,8 @@
                 document.getElementById('company').value = record.company;
                 document.getElementById('amount').value = record.amount;
                 document.getElementById('remark').value = record.remark || '';
+                document.getElementById('usedCheckbox').checked = !!record.used;
+                document.getElementById('usageRemark').value = record.usageRemark || '';
 
                 // Show edit mode
                 document.getElementById('editModeInfo').style.display = 'block';
@@ -1155,6 +1376,43 @@
             }
         }
 
+        // Save used flag and usage remark (admin only)
+        async function saveUsage() {
+            if (!currentRecordId) {
+                showMessage('请先选择一条记录', 'error');
+                return;
+            }
+            try {
+                const formData = new FormData();
+                formData.append('record_id', currentRecordId);
+                formData.append('used', document.getElementById('usedCheckbox').checked ? '1' : '0');
+                formData.append('usage_remark', document.getElementById('usageRemark').value.trim());
+
+                const response = await fetch(getApiUrl('/mark-used'), {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+                if (result.success) {
+                    if (currentRecordData) {
+                        currentRecordData.used = result.used;
+                        currentRecordData.usageRemark = result.usageRemark;
+                    }
+                    const record = allRecords.find(item => item.id === currentRecordId);
+                    if (record) {
+                        record.used = result.used;
+                        record.usageRemark = result.usageRemark;
+                    }
+                    renderTree();
+                    showMessage('使用标记已保存', 'success');
+                } else {
+                    showMessage(result.message || '保存失败', 'error');
+                }
+            } catch (error) {
+                showMessage('保存失败，请稍后重试', 'error');
+            }
+        }
+
         // Delete the whole record (admin only)
         async function deleteRecord() {
             if (!currentRecordId) {
@@ -1197,6 +1455,8 @@
             document.getElementById('editModeInfo').style.display = 'none';
             document.getElementById('fileRequired').textContent = '*';
             document.getElementById('submitBtn').textContent = '提交';
+            document.getElementById('usedCheckbox').checked = false;
+            document.getElementById('usageRemark').value = '';
 
             // Clear existing files display
             document.getElementById('existingInvoiceFiles').innerHTML = '';

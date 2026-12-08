@@ -2,10 +2,11 @@
 
 原 Flask 版本已改造为 Cloudflare Worker：
 
-- `worker.js`：全部 API（`/records`、`/record/:id`、`/upload`、`/delete-file`、`/delete-record`、`/update-info`、`/file/:recordId/:filename`、`/admin/status`、`/admin/unlock`）
+- `worker.js`：全部 API（`/records`、`/record/:id`、`/upload`、`/delete-file`、`/delete-record`、`/update-info`、`/file/:recordId/:filename`、`/download-record/:id`、`/mark-used`、`/admin/status`、`/admin/unlock`）
 - `static/index.html`：通过 Workers Static Assets 托管
 - R2 对象存储：文件放在 `archive/<recordId>/` 下，记录信息放在同目录的 `info.txt`
-- 已支持：侧边栏总金额 / 日期分组总金额 / 条目姓名、金额筛选（>= 目标值并升序）、管理密码解锁下载和删除、手机端适配
+- 已支持：总金额 / 分组总金额 / 条目姓名、金额筛选（>= 目标值并升序）、管理图标解锁、手机端侧边栏抽屉、整单 ZIP 下载、已使用标记与使用备注
+- 依赖 `fflate` 用于 Worker 内生成 ZIP，Wrangler 会自动打包
 
 ## 一、Cloudflare 后台需要配置什么
 
@@ -30,8 +31,9 @@
    - 登录成功写入 7 天有效的 HttpOnly 签名 Cookie；Basic Auth 仍可作为 API 回退（用户名 `invoice`）
    - 正式使用建议覆盖：`npx wrangler secret put ACCESS_PASSWORD`，输入新密码；默认密码写在代码里，公开仓库务必覆盖
 
-5. **设置管理密码（解锁下载 / 删除）**
-   - 未解锁时只能查看记录、上传文件；解锁后才能下载文件、删除文件、删除整条记录
+5. **设置管理密码（解锁下载 / 删除 / 使用标记）**
+   - 页面右上角锁形小图标点击后输入管理密码
+   - 未解锁时只能查看记录、上传文件；解锁后可下载文件、整单 ZIP、删除文件、删除记录、标记已使用
    - 未配置 `ADMIN_PASSWORD` 时，管理密码复用访问密码（`unisinsight`）
    - 建议单独设置：`npx wrangler secret put ADMIN_PASSWORD`
    - 解锁后写入 8 小时有效的 HttpOnly 签名 Cookie，刷新页面仍保持解锁
@@ -104,4 +106,6 @@ done
 - 编辑已有记录时不允许修改「开票方名称」和「金额」（它们编码在记录 ID 里）；需要改就新建一条记录。
 - 默认访问密码 `unisinsight` 写在 `worker.js` 中，仅为了方便开箱使用；部署到公网前请务必用 secret 覆盖。
 - 管理解锁 Cookie 有效期 8 小时，过期后需重新输入管理密码。
+- 整单 ZIP 下载会打包该记录下所有文件，并把记录信息 `info.txt` 以 `信息.txt` 名称一并放入。
+- 手机上点左上角「📋 记录」展开侧边栏抽屉，点击条目后会自动收起并回到表单；已使用标记与使用备注保存在 `info.txt` 的 customMetadata 中。
 - 旧的 `Dockerfile` / `compose.yml` / `requirements.txt` 已不再使用，保留仅供参考。

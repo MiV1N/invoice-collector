@@ -8,6 +8,9 @@
     "deploy": "wrangler deploy",
     "tail": "wrangler tail"
   },
+  "dependencies": {
+    "fflate": "^0.8.4"
+  },
   "devDependencies": {
     "wrangler": "^4.34.0"
   }
