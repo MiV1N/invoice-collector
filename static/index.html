@@ -1,0 +1,1081 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>发票收集系统</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 350px;
+            background: white;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+            max-height: 100vh;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .sidebar-header h2 {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .filter-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background: #f5f5ff;
+            border-radius: 8px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .filter-toggle input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+
+        .filter-toggle label {
+            cursor: pointer;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .tree-group {
+            margin-bottom: 10px;
+        }
+
+        .tree-group-header {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            cursor: pointer;
+            user-select: none;
+            gap: 8px;
+        }
+
+        .tree-group-header:hover {
+            background: #e9ecef;
+        }
+
+        .tree-group-header .collapse-icon {
+            font-size: 12px;
+            transition: transform 0.2s;
+        }
+
+        .tree-group-header.collapsed .collapse-icon {
+            transform: rotate(-90deg);
+        }
+
+        .tree-group-header .date {
+            font-size: 14px;
+            color: #666;
+        }
+
+        .tree-group-header .badge {
+            margin-left: auto;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .tree-group-header .badge.complete {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .tree-group-header .badge.incomplete {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .tree-group-header.highlight {
+            background: #fff3cd;
+        }
+
+        .tree-group-header.highlight:hover {
+            background: #ffe69c;
+        }
+
+        .tree-items {
+            margin-left: 20px;
+            display: none;
+        }
+
+        .tree-group-header:not(.collapsed) + .tree-items {
+            display: block;
+        }
+
+        .tree-item {
+            padding: 8px 12px;
+            cursor: pointer;
+            border-radius: 6px;
+            margin-top: 4px;
+            font-size: 13px;
+        }
+
+        .tree-item:hover {
+            background: #f0f0ff;
+        }
+
+        .tree-item.selected {
+            background: #667eea;
+            color: white;
+        }
+
+        .tree-item.incomplete {
+            background: #fff5f5;
+        }
+
+        .tree-item.selected.incomplete {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .tree-item .company {
+            font-weight: 500;
+        }
+
+        .tree-item .amount {
+            margin-left: 5px;
+            color: #666;
+        }
+
+        .tree-item.selected .amount {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .tree-item .status {
+            font-size: 11px;
+            margin-left: 5px;
+            padding: 1px 5px;
+            border-radius: 4px;
+        }
+
+        .tree-item .status.missing {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .tree-item.selected .status.missing {
+            background: rgba(255, 255, 255, 0.3);
+            color: white;
+        }
+
+        /* Main content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input[type="text"],
+        input[type="number"],
+        textarea {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .file-upload-group {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .file-upload-item {
+            text-align: center;
+        }
+
+        .file-upload-item label {
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .file-drop-area {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 20px 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .file-drop-area:hover,
+        .file-drop-area.drag-over {
+            border-color: #667eea;
+            background: #f5f5ff;
+        }
+
+        .file-drop-area.has-file {
+            border-color: #4caf50;
+            background: #f0fff0;
+        }
+
+        .file-drop-area input[type="file"] {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .file-icon {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+
+        .file-name {
+            font-size: 12px;
+            color: #666;
+            word-break: break-all;
+        }
+
+        .file-preview {
+            max-width: 100%;
+            max-height: 60px;
+            margin-top: 5px;
+            border-radius: 4px;
+            object-fit: contain;
+        }
+
+        .required {
+            color: #e74c3c;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        button.secondary {
+            background: #6c757d;
+            margin-top: 10px;
+        }
+
+        button.secondary:hover {
+            background: #5a6268;
+        }
+
+        .message {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+            font-size: 14px;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        /* Edit mode styles */
+        .edit-mode-info {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 20px;
+        }
+
+        .edit-mode-info h3 {
+            font-size: 14px;
+            color: #856404;
+            margin-bottom: 8px;
+        }
+
+        .edit-mode-info p {
+            font-size: 12px;
+            color: #856404;
+        }
+
+        .existing-files {
+            margin-top: 15px;
+        }
+
+        .existing-files h4 {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .existing-file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            margin-bottom: 5px;
+            min-width: 0;
+        }
+
+        .existing-file-item .filename {
+            font-size: 12px;
+            color: #0b62c4;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            text-decoration: none;
+        }
+
+        .existing-file-item .filename:hover {
+            text-decoration: underline;
+        }
+
+        .existing-file-item .delete-btn {
+            background: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 11px;
+            cursor: pointer;
+            width: auto;
+            flex-shrink: 0;
+        }
+
+        .existing-file-item .delete-btn:hover {
+            background: #c82333;
+            transform: none;
+        }
+
+        @media (max-width: 900px) {
+            .sidebar {
+                width: 250px;
+            }
+        }
+
+        @media (max-width: 600px) {
+            body {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                max-height: 200px;
+            }
+
+            .file-upload-group {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>📋 发票记录</h2>
+            <div class="filter-toggle">
+                <input type="checkbox" id="filterIncomplete">
+                <label for="filterIncomplete">只显示未完成</label>
+            </div>
+        </div>
+        <div class="sidebar-content" id="treeContent">
+            <!-- Tree content will be loaded here -->
+        </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="main-content">
+        <div class="container">
+            <h1>🧾 发票收集系统</h1>
+
+            <div id="editModeInfo" class="edit-mode-info" style="display: none;">
+                <h3>📝 编辑模式</h3>
+                <p>正在编辑现有记录，可以添加新文件或删除已有文件</p>
+                <button type="button" class="secondary" onclick="exitEditMode()">退出编辑</button>
+            </div>
+
+            <form id="invoiceForm">
+                <input type="hidden" id="recordId" name="record_id" value="">
+
+                <div class="form-group">
+                    <label for="name">姓名 <span class="required">*</span></label>
+                    <input type="text" id="name" name="name" required placeholder="请输入您的姓名">
+                </div>
+
+                <div class="form-group">
+                    <label for="company">开票方名称 <span class="required">*</span></label>
+                    <input type="text" id="company" name="company" required placeholder="例如：盒马、京东">
+                </div>
+
+                <div class="form-group">
+                    <label for="amount">发票金额 <span class="required">*</span></label>
+                    <input type="number" id="amount" name="amount" required step="0.01" placeholder="例如：109.23">
+                </div>
+
+                <div class="form-group">
+                    <label for="remark">备注（可选）</label>
+                    <textarea id="remark" name="remark" rows="2" placeholder="其他需要说明的信息..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>上传文件 <span class="required" id="fileRequired">*</span></label>
+                    <div class="file-upload-group">
+                        <div class="file-upload-item">
+                            <label>发票文件</label>
+                            <div class="file-drop-area" id="drop-invoice">
+                                <input type="file" id="invoice" name="invoice" accept=".pdf,.png,.jpg,.jpeg,.gif,.bmp" multiple>
+                                <div class="file-icon">📄</div>
+                                <div class="file-name">PDF/图片 (可多选)</div>
+                            </div>
+                            <div class="existing-files" id="existingInvoiceFiles"></div>
+                        </div>
+                        <div class="file-upload-item">
+                            <label>付款截图</label>
+                            <div class="file-drop-area" id="drop-payment">
+                                <input type="file" id="payment" name="payment" accept=".pdf,.png,.jpg,.jpeg,.gif,.bmp" multiple>
+                                <div class="file-icon">💳</div>
+                                <div class="file-name">截图 (可多选)</div>
+                            </div>
+                            <div class="existing-files" id="existingPaymentFiles"></div>
+                        </div>
+                        <div class="file-upload-item">
+                            <label>消费小票/明细</label>
+                            <div class="file-drop-area" id="drop-receipt">
+                                <input type="file" id="receipt" name="receipt" accept=".pdf,.png,.jpg,.jpeg,.gif,.bmp" multiple>
+                                <div class="file-icon">🧾</div>
+                                <div class="file-name">小票 (可多选)</div>
+                            </div>
+                            <div class="existing-files" id="existingReceiptFiles"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" id="submitBtn">提交</button>
+            </form>
+
+            <div class="message" id="message"></div>
+        </div>
+    </div>
+
+    <script>
+        // API Base Path - 从当前页面URL自动解析
+        function getBasePath() {
+            const path = window.location.pathname;
+
+            // 去掉末尾的 index.html 或 /
+            let basePath = path;
+            if (basePath.endsWith('/index.html')) {
+                basePath = basePath.slice(0, -11);
+            } else if (basePath === '/' || (basePath.endsWith('/') && basePath.length > 1)) {
+                // 如果是根路径 "/"，返回空字符串
+                if (basePath === '/') {
+                    return '';
+                }
+                basePath = basePath.slice(0, -1);
+            }
+
+            return basePath;
+        }
+
+        const API_BASE_PATH = getBasePath();
+
+        // Global state
+        let currentRecordId = null;
+        let currentRecordData = null;
+        let allRecords = [];
+        let filterIncomplete = false;
+
+        // File type mapping
+        const FILE_TYPE_MAP = {
+            'invoice': '发票',
+            'payment': '付款截图',
+            'receipt': '消费小票或明细'
+        };
+
+        console.log('=== Debug Info ===');
+        console.log('Current URL:', window.location.href);
+        console.log('Pathname:', window.location.pathname);
+        console.log('API Base Path:', API_BASE_PATH);
+        console.log('==================');
+
+        // 构建完整的 API URL
+        function getApiUrl(path) {
+            const url = API_BASE_PATH + path;
+            console.log('API URL:', url);
+            return url;
+        }
+
+        // Setup filter toggle
+        function setupFilterToggle() {
+            document.getElementById('filterIncomplete').addEventListener('change', function() {
+                filterIncomplete = this.checked;
+                renderTree();
+            });
+        }
+
+        // Load records on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            setupFilterToggle();
+            loadRecords();
+        });
+
+        // Load records from server
+        async function loadRecords() {
+            try {
+                const url = getApiUrl('/records');
+                console.log('Fetching records from:', url);
+                const response = await fetch(url);
+                allRecords = await response.json();
+                renderTree();
+            } catch (error) {
+                console.error('Failed to load records:', error);
+            }
+        }
+
+        // Render tree structure
+        function renderTree() {
+            const treeContent = document.getElementById('treeContent');
+            treeContent.innerHTML = '';
+
+            // Group records by date
+            const grouped = {};
+            allRecords.forEach(record => {
+                if (filterIncomplete && record.isComplete) {
+                    return;
+                }
+                const date = record.date;
+                if (!grouped[date]) {
+                    grouped[date] = [];
+                }
+                grouped[date].push(record);
+            });
+
+            // Sort dates descending
+            const sortedDates = Object.keys(grouped).sort().reverse();
+
+            sortedDates.forEach(date => {
+                const records = grouped[date];
+                const hasIncomplete = records.some(r => !r.isComplete);
+
+                const groupDiv = document.createElement('div');
+                groupDiv.className = 'tree-group';
+
+                const header = document.createElement('div');
+                header.className = 'tree-group-header';
+                if (hasIncomplete) {
+                    header.classList.add('highlight');
+                }
+
+                header.innerHTML = `
+                    <span class="collapse-icon">▼</span>
+                    <span class="date">${formatDate(date)}</span>
+                    <span class="badge ${hasIncomplete ? 'incomplete' : 'complete'}">${records.length} 条</span>
+                `;
+
+                header.addEventListener('click', () => {
+                    header.classList.toggle('collapsed');
+                });
+
+                const itemsDiv = document.createElement('div');
+                itemsDiv.className = 'tree-items';
+
+                records.forEach(record => {
+                    const item = document.createElement('div');
+                    item.className = 'tree-item';
+                    if (!record.isComplete) {
+                        item.classList.add('incomplete');
+                    }
+
+                    // Check missing file types
+                    const missingTypes = [];
+                    if (record.files['发票'].length === 0) missingTypes.push('发票');
+                    if (record.files['付款截图'].length === 0) missingTypes.push('截图');
+                    if (record.files['消费小票或明细'].length === 0) missingTypes.push('小票');
+
+                    item.innerHTML = `
+                        <span class="company">${escapeHtml(record.company)}</span>
+                        <span class="amount">¥${record.amount}</span>
+                        ${missingTypes.length > 0 ? `<span class="status missing">缺${missingTypes.join(',')}</span>` : ''}
+                    `;
+
+                    item.addEventListener('click', () => selectRecord(record));
+
+                    itemsDiv.appendChild(item);
+                });
+
+                groupDiv.appendChild(header);
+                groupDiv.appendChild(itemsDiv);
+                treeContent.appendChild(groupDiv);
+            });
+        }
+
+        // Select a record for editing
+        async function selectRecord(record) {
+            try {
+                const url = getApiUrl(`/record/${record.id}`);
+                console.log('Fetching record from:', url);
+                const response = await fetch(url);
+                currentRecordData = await response.json();
+                currentRecordId = record.id;
+
+                // Fill form
+                document.getElementById('recordId').value = record.id;
+                document.getElementById('name').value = record.name;
+                document.getElementById('company').value = record.company;
+                document.getElementById('amount').value = record.amount;
+                document.getElementById('remark').value = record.remark || '';
+
+                // Show edit mode
+                document.getElementById('editModeInfo').style.display = 'block';
+                document.getElementById('fileRequired').textContent = '(至少选择一种)';
+                document.getElementById('submitBtn').textContent = '更新';
+
+                // Show existing files
+                showExistingFiles(currentRecordData.files);
+
+                // Update selected state in tree
+                document.querySelectorAll('.tree-item').forEach(item => {
+                    item.classList.remove('selected');
+                });
+                event.currentTarget.classList.add('selected');
+
+                // Reset file inputs
+                ['invoice', 'payment', 'receipt'].forEach(type => {
+                    const input = document.getElementById(type);
+                    const dropArea = document.getElementById(`drop-${type}`);
+                    input.files = new DataTransfer().files;
+                    handleFileSelect(input, dropArea);
+                });
+
+            } catch (error) {
+                console.error('Failed to load record:', error);
+                showMessage('加载记录失败', 'error');
+            }
+        }
+
+        // Show existing files for editing
+        function showExistingFiles(files) {
+            const fileTypes = {
+                'existingInvoiceFiles': files['发票'],
+                'existingPaymentFiles': files['付款截图'],
+                'existingReceiptFiles': files['消费小票或明细']
+            };
+
+            for (const [containerId, fileList] of Object.entries(fileTypes)) {
+                const container = document.getElementById(containerId);
+                container.innerHTML = '';
+
+                if (fileList.length > 0) {
+                    const h4 = document.createElement('h4');
+                    h4.textContent = `已有文件 (${fileList.length})`;
+                    container.appendChild(h4);
+
+                    fileList.forEach(filename => {
+                        const item = document.createElement('div');
+                        item.className = 'existing-file-item';
+
+                        const link = document.createElement('a');
+                        link.className = 'filename';
+                        link.href = getApiUrl(`/file/${encodeURIComponent(currentRecordId)}/${encodeURIComponent(filename)}`);
+                        link.target = '_blank';
+                        link.rel = 'noopener';
+                        link.title = '点击预览/下载';
+                        link.textContent = filename;
+
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'delete-btn';
+                        button.textContent = '删除';
+                        button.addEventListener('click', () => deleteFile(filename));
+
+                        item.appendChild(link);
+                        item.appendChild(button);
+                        container.appendChild(item);
+                    });
+                }
+            }
+        }
+
+        // Delete a file
+        async function deleteFile(filename) {
+            if (!confirm(`确定要删除文件 "${filename}" 吗？`)) {
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('record_id', currentRecordId);
+                formData.append('filename', filename);
+
+                const url = getApiUrl('/delete-file');
+                const response = await fetch(url, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showMessage('文件已删除', 'success');
+                    // Reload record
+                    selectRecord({ id: currentRecordId });
+                    loadRecords();
+                } else {
+                    showMessage(result.message, 'error');
+                }
+            } catch (error) {
+                showMessage('删除失败，请稍后重试', 'error');
+            }
+        }
+
+        // Exit edit mode
+        function exitEditMode() {
+            currentRecordId = null;
+            currentRecordData = null;
+
+            document.getElementById('invoiceForm').reset();
+            document.getElementById('recordId').value = '';
+            document.getElementById('editModeInfo').style.display = 'none';
+            document.getElementById('fileRequired').textContent = '*';
+            document.getElementById('submitBtn').textContent = '提交';
+
+            // Clear existing files display
+            document.getElementById('existingInvoiceFiles').innerHTML = '';
+            document.getElementById('existingPaymentFiles').innerHTML = '';
+            document.getElementById('existingReceiptFiles').innerHTML = '';
+
+            // Reset file inputs
+            const fileInputs = ['invoice', 'payment', 'receipt'];
+            fileInputs.forEach(id => {
+                const input = document.getElementById(id);
+                const dropArea = document.getElementById(`drop-${id}`);
+                handleFileSelect(input, dropArea);
+            });
+
+            // Remove selected state
+            document.querySelectorAll('.tree-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+        }
+
+        // File upload handling
+        const fileInputs = ['invoice', 'payment', 'receipt'];
+
+        fileInputs.forEach(id => {
+            const input = document.getElementById(id);
+            const dropArea = document.getElementById(`drop-${id}`);
+
+            input.addEventListener('change', function() {
+                handleFileSelect(this, dropArea);
+            });
+
+            // Drag and drop
+            dropArea.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                dropArea.classList.add('drag-over');
+            });
+
+            dropArea.addEventListener('dragleave', function() {
+                dropArea.classList.remove('drag-over');
+            });
+
+            dropArea.addEventListener('drop', function(e) {
+                e.preventDefault();
+                dropArea.classList.remove('drag-over');
+
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    input.files = files;
+                    handleFileSelect(input, dropArea);
+                }
+            });
+        });
+
+        function handleFileSelect(input, dropArea) {
+            const files = input.files;
+            const iconName = dropArea.querySelector('.file-icon');
+            const fileName = dropArea.querySelector('.file-name');
+
+            if (files.length > 0) {
+                dropArea.classList.add('has-file');
+                if (files.length === 1) {
+                    fileName.textContent = files[0].name;
+                } else {
+                    fileName.textContent = `已选择 ${files.length} 个文件`;
+                }
+
+                // Show preview for images (first file)
+                const file = files[0];
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        let img = dropArea.querySelector('.file-preview');
+                        if (!img) {
+                            img = document.createElement('img');
+                            img.className = 'file-preview';
+                            dropArea.appendChild(img);
+                        }
+                        img.src = e.target.result;
+                        iconName.style.display = 'none';
+                    };
+                    reader.readAsDataURL(file);
+                } else {
+                    let img = dropArea.querySelector('.file-preview');
+                    if (img) img.remove();
+                    iconName.style.display = 'block';
+                }
+            } else {
+                dropArea.classList.remove('has-file');
+                fileName.textContent = getDefaultFileName(input.id);
+                iconName.style.display = 'block';
+                let img = dropArea.querySelector('.file-preview');
+                if (img) img.remove();
+            }
+        }
+
+        function getDefaultFileName(id) {
+            const names = {
+                'invoice': 'PDF/图片 (可多选)',
+                'payment': '截图 (可多选)',
+                'receipt': '小票 (可多选)'
+            };
+            return names[id] || '选择文件';
+        }
+
+        // Form submission
+        document.getElementById('invoiceForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const submitBtn = document.getElementById('submitBtn');
+            const messageDiv = document.getElementById('message');
+
+            const name = document.getElementById('name').value.trim();
+            const company = document.getElementById('company').value.trim();
+            const amount = document.getElementById('amount').value.trim();
+            const remark = document.getElementById('remark').value.trim();
+
+            if (!name || !company || !amount) {
+                showMessage('姓名、开票方名称和金额不能为空', 'error');
+                return;
+            }
+
+            // Get files
+            const invoice = document.getElementById('invoice').files;
+            const payment = document.getElementById('payment').files;
+            const receipt = document.getElementById('receipt').files;
+
+            const hasFiles = invoice.length > 0 || payment.length > 0 || receipt.length > 0;
+
+            if (!currentRecordId && !hasFiles) {
+                showMessage('至少需要上传一种类型的文件', 'error');
+                return;
+            }
+
+            // Create FormData
+            const formData = new FormData();
+            formData.append('name', name);
+            formData.append('company', company);
+            formData.append('amount', amount);
+            formData.append('remark', remark);
+            if (currentRecordId) {
+                formData.append('record_id', currentRecordId);
+            }
+
+            // Append files
+            for (let i = 0; i < invoice.length; i++) {
+                formData.append('invoice', invoice[i]);
+            }
+            for (let i = 0; i < payment.length; i++) {
+                formData.append('payment', payment[i]);
+            }
+            for (let i = 0; i < receipt.length; i++) {
+                formData.append('receipt', receipt[i]);
+            }
+
+            // Submit
+            submitBtn.disabled = true;
+            submitBtn.textContent = '提交中...';
+
+            try {
+                const url = getApiUrl('/upload');
+                const response = await fetch(url, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showMessage(result.message, 'success');
+
+                    // Reload records
+                    await loadRecords();
+
+                    if (currentRecordId) {
+                        // Refresh current record view
+                        await selectRecord({ id: result.record_id || currentRecordId });
+                    } else {
+                        // Reset form for new entry
+                        document.getElementById('invoiceForm').reset();
+                        fileInputs.forEach(id => {
+                            const input = document.getElementById(id);
+                            const dropArea = document.getElementById(`drop-${id}`);
+                            handleFileSelect(input, dropArea);
+                        });
+                    }
+                } else {
+                    showMessage(result.message, 'error');
+                }
+            } catch (error) {
+                showMessage('提交失败，请稍后重试', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                if (currentRecordId) {
+                    submitBtn.textContent = '更新';
+                } else {
+                    submitBtn.textContent = '提交';
+                }
+            }
+        });
+
+        function showMessage(text, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = text;
+            messageDiv.className = `message ${type} show`;
+
+            if (type === 'success') {
+                setTimeout(() => {
+                    messageDiv.classList.remove('show');
+                }, 5000);
+            }
+        }
+
+        function formatDate(dateStr) {
+            const year = dateStr.slice(0, 4);
+            const month = dateStr.slice(4, 6);
+            const day = dateStr.slice(6, 8);
+            return `${year}-${month}-${day}`;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
