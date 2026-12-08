@@ -62,6 +62,84 @@
             font-size: 14px;
         }
 
+        .total-amount {
+            margin-top: 12px;
+            padding: 12px 14px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border-radius: 8px;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .total-amount strong {
+            font-size: 18px;
+        }
+
+        .filter-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .filter-row input {
+            flex: 1;
+            min-width: 0;
+            padding: 9px 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .filter-row input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .filter-row button {
+            width: auto;
+            padding: 9px 14px;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+
+        .filter-row button.ghost {
+            background: #e9ecef;
+            color: #495057;
+        }
+
+        .filter-row button.ghost:hover {
+            background: #dee2e6;
+        }
+
+        .admin-bar {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed #e0e0e0;
+        }
+
+        .admin-bar .admin-title {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 6px;
+        }
+
+        .admin-bar.locked .filter-row input {
+            background: #fafafa;
+        }
+
+        .admin-status {
+            font-size: 12px;
+            margin-top: 6px;
+            color: #dc3545;
+        }
+
+        .admin-status.unlocked {
+            color: #28a745;
+        }
+
         .sidebar-content {
             flex: 1;
             overflow-y: auto;
@@ -119,6 +197,17 @@
             color: #721c24;
         }
 
+        .tree-group-header .group-total {
+            font-size: 12px;
+            color: #495057;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .tree-group-header.highlight .group-total {
+            color: #856404;
+        }
+
         .tree-group-header.highlight {
             background: #fff3cd;
         }
@@ -171,7 +260,14 @@
             color: #666;
         }
 
-        .tree-item.selected .amount {
+        .tree-item .name {
+            margin-left: 8px;
+            font-size: 12px;
+            color: #888;
+        }
+
+        .tree-item.selected .amount,
+        .tree-item.selected .name {
             color: rgba(255, 255, 255, 0.9);
         }
 
@@ -358,6 +454,15 @@
             background: #5a6268;
         }
 
+        button.danger {
+            background: #dc3545;
+            margin-top: 10px;
+        }
+
+        button.danger:hover {
+            background: #c82333;
+        }
+
         .message {
             padding: 12px 16px;
             border-radius: 8px;
@@ -458,7 +563,11 @@
 
         @media (max-width: 900px) {
             .sidebar {
-                width: 250px;
+                width: 300px;
+            }
+
+            .container {
+                padding: 28px;
             }
         }
 
@@ -469,15 +578,86 @@
 
             .sidebar {
                 width: 100%;
-                max-height: 200px;
+                max-height: 42vh;
+                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            }
+
+            .sidebar-header {
+                padding: 14px;
+            }
+
+            .sidebar-header h2 {
+                font-size: 16px;
+                margin-bottom: 10px;
+            }
+
+            .total-amount {
+                margin-top: 10px;
+                padding: 10px 12px;
+            }
+
+            .total-amount strong {
+                font-size: 16px;
+            }
+
+            .filter-row {
+                flex-wrap: wrap;
+            }
+
+            .filter-row input {
+                min-width: 120px;
+            }
+
+            .tree-item {
+                padding: 10px 12px;
+            }
+
+            .main-content {
+                padding: 12px;
+                overflow-y: visible;
+            }
+
+            .container {
+                padding: 20px 16px;
+                border-radius: 12px;
+            }
+
+            h1 {
+                font-size: 22px;
+                margin-bottom: 20px;
             }
 
             .file-upload-group {
                 grid-template-columns: 1fr;
+                gap: 12px;
             }
 
-            .container {
-                padding: 20px;
+            .file-drop-area {
+                min-height: 84px;
+                padding: 14px 10px;
+            }
+
+            input[type="text"],
+            input[type="number"],
+            textarea {
+                font-size: 16px;
+                padding: 12px;
+            }
+
+            button {
+                min-height: 44px;
+            }
+
+            .existing-file-item {
+                flex-wrap: wrap;
+            }
+
+            .existing-file-item .filename {
+                flex-basis: 100%;
+            }
+
+            .existing-file-item .delete-btn {
+                margin-left: auto;
             }
         }
     </style>
@@ -487,9 +667,26 @@
     <div class="sidebar">
         <div class="sidebar-header">
             <h2>📋 发票记录</h2>
+            <div class="total-amount">
+                <span id="totalAmountLabel">总金额</span>
+                <strong id="totalAmount">¥0.00</strong>
+            </div>
             <div class="filter-toggle">
                 <input type="checkbox" id="filterIncomplete">
                 <label for="filterIncomplete">只显示未完成</label>
+            </div>
+            <div class="filter-row">
+                <input type="number" id="amountFilter" min="0" step="0.01" placeholder="最小金额，如 100">
+                <button type="button" id="applyAmountFilter">筛选</button>
+                <button type="button" class="ghost" id="clearAmountFilter">清除</button>
+            </div>
+            <div class="admin-bar locked" id="adminBar">
+                <div class="admin-title">管理权限（下载 / 删除）</div>
+                <div class="filter-row">
+                    <input type="password" id="adminPassword" placeholder="输入管理密码">
+                    <button type="button" id="unlockAdmin">解锁</button>
+                </div>
+                <div class="admin-status" id="adminStatus">未解锁：仅可查看和上传</div>
             </div>
         </div>
         <div class="sidebar-content" id="treeContent">
@@ -506,6 +703,7 @@
                 <h3>📝 编辑模式</h3>
                 <p>正在编辑现有记录，可以添加新文件或删除已有文件</p>
                 <button type="button" class="secondary" onclick="exitEditMode()">退出编辑</button>
+                <button type="button" class="danger" id="deleteRecordBtn" style="display: none;" onclick="deleteRecord()">删除整条记录</button>
             </div>
 
             <form id="invoiceForm">
@@ -598,6 +796,8 @@
         let currentRecordData = null;
         let allRecords = [];
         let filterIncomplete = false;
+        let amountFilter = '';
+        let adminUnlocked = false;
 
         // File type mapping
         const FILE_TYPE_MAP = {
@@ -627,9 +827,86 @@
             });
         }
 
+        function setupAmountFilter() {
+            const input = document.getElementById('amountFilter');
+            const apply = () => {
+                amountFilter = input.value.trim();
+                renderTree();
+            };
+            document.getElementById('applyAmountFilter').addEventListener('click', apply);
+            document.getElementById('clearAmountFilter').addEventListener('click', () => {
+                input.value = '';
+                amountFilter = '';
+                renderTree();
+            });
+            input.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') apply();
+            });
+        }
+
+        function setupAdminUnlock() {
+            const input = document.getElementById('adminPassword');
+            const unlock = async () => {
+                const password = input.value;
+                if (!password) {
+                    showMessage('请输入管理密码', 'error');
+                    return;
+                }
+                try {
+                    const formData = new FormData();
+                    formData.append('password', password);
+                    const response = await fetch(getApiUrl('/admin/unlock'), {
+                        method: 'POST',
+                        body: formData
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        adminUnlocked = true;
+                        input.value = '';
+                        updateAdminUI();
+                        showMessage('管理权限已解锁', 'success');
+                    } else {
+                        showMessage(result.message || '解锁失败', 'error');
+                    }
+                } catch (error) {
+                    showMessage('解锁失败，请稍后重试', 'error');
+                }
+            };
+            document.getElementById('unlockAdmin').addEventListener('click', unlock);
+            input.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') unlock();
+            });
+        }
+
+        async function checkAdminStatus() {
+            try {
+                const response = await fetch(getApiUrl('/admin/status'));
+                const result = await response.json();
+                adminUnlocked = !!result.admin;
+                updateAdminUI();
+            } catch (error) {
+                console.error('Failed to check admin status:', error);
+            }
+        }
+
+        function updateAdminUI() {
+            const bar = document.getElementById('adminBar');
+            const status = document.getElementById('adminStatus');
+            bar.classList.toggle('locked', !adminUnlocked);
+            status.textContent = adminUnlocked ? '已解锁：可下载 / 删除' : '未解锁：仅可查看和上传';
+            status.classList.toggle('unlocked', adminUnlocked);
+            document.getElementById('deleteRecordBtn').style.display = adminUnlocked ? 'inline-block' : 'none';
+            if (currentRecordData) {
+                showExistingFiles(currentRecordData.files);
+            }
+        }
+
         // Load records on page load
         document.addEventListener('DOMContentLoaded', function() {
             setupFilterToggle();
+            setupAmountFilter();
+            setupAdminUnlock();
+            checkAdminStatus();
             loadRecords();
         });
 
@@ -646,17 +923,37 @@
             }
         }
 
+        function toAmountNumber(value) {
+            const number = Number.parseFloat(String(value ?? '').replace(/,/g, ''));
+            return Number.isFinite(number) ? number : 0;
+        }
+
+        function formatAmount(value) {
+            return toAmountNumber(value).toFixed(2);
+        }
+
+        function getVisibleRecords() {
+            let records = allRecords.filter(record => !filterIncomplete || !record.isComplete);
+            if (amountFilter !== '') {
+                const minimum = toAmountNumber(amountFilter);
+                records = records.filter(record => toAmountNumber(record.amount) >= minimum);
+            }
+            return records;
+        }
+
         // Render tree structure
         function renderTree() {
             const treeContent = document.getElementById('treeContent');
             treeContent.innerHTML = '';
 
+            const visibleRecords = getVisibleRecords();
+            const total = visibleRecords.reduce((sum, record) => sum + toAmountNumber(record.amount), 0);
+            document.getElementById('totalAmountLabel').textContent = amountFilter !== '' ? '筛选总金额' : '总金额';
+            document.getElementById('totalAmount').textContent = `¥${formatAmount(total)}`;
+
             // Group records by date
             const grouped = {};
-            allRecords.forEach(record => {
-                if (filterIncomplete && record.isComplete) {
-                    return;
-                }
+            visibleRecords.forEach(record => {
                 const date = record.date;
                 if (!grouped[date]) {
                     grouped[date] = [];
@@ -668,8 +965,12 @@
             const sortedDates = Object.keys(grouped).sort().reverse();
 
             sortedDates.forEach(date => {
-                const records = grouped[date];
+                const records = grouped[date].slice().sort((a, b) => {
+                    const difference = toAmountNumber(a.amount) - toAmountNumber(b.amount);
+                    return difference !== 0 ? difference : a.company.localeCompare(b.company, 'zh-CN');
+                });
                 const hasIncomplete = records.some(r => !r.isComplete);
+                const groupTotal = records.reduce((sum, record) => sum + toAmountNumber(record.amount), 0);
 
                 const groupDiv = document.createElement('div');
                 groupDiv.className = 'tree-group';
@@ -683,6 +984,7 @@
                 header.innerHTML = `
                     <span class="collapse-icon">▼</span>
                     <span class="date">${formatDate(date)}</span>
+                    <span class="group-total">¥${formatAmount(groupTotal)}</span>
                     <span class="badge ${hasIncomplete ? 'incomplete' : 'complete'}">${records.length} 条</span>
                 `;
 
@@ -708,11 +1010,12 @@
 
                     item.innerHTML = `
                         <span class="company">${escapeHtml(record.company)}</span>
-                        <span class="amount">¥${record.amount}</span>
+                        <span class="amount">¥${formatAmount(record.amount)}</span>
+                        <span class="name">${escapeHtml(record.name || '未填写')}</span>
                         ${missingTypes.length > 0 ? `<span class="status missing">缺${missingTypes.join(',')}</span>` : ''}
                     `;
 
-                    item.addEventListener('click', () => selectRecord(record));
+                    item.addEventListener('click', () => selectRecord(record, item));
 
                     itemsDiv.appendChild(item);
                 });
@@ -724,7 +1027,7 @@
         }
 
         // Select a record for editing
-        async function selectRecord(record) {
+        async function selectRecord(record, selectedElement = null) {
             try {
                 const url = getApiUrl(`/record/${record.id}`);
                 console.log('Fetching record from:', url);
@@ -751,7 +1054,9 @@
                 document.querySelectorAll('.tree-item').forEach(item => {
                     item.classList.remove('selected');
                 });
-                event.currentTarget.classList.add('selected');
+                if (selectedElement) {
+                    selectedElement.classList.add('selected');
+                }
 
                 // Reset file inputs
                 ['invoice', 'payment', 'receipt'].forEach(type => {
@@ -788,22 +1093,30 @@
                         const item = document.createElement('div');
                         item.className = 'existing-file-item';
 
-                        const link = document.createElement('a');
-                        link.className = 'filename';
-                        link.href = getApiUrl(`/file/${encodeURIComponent(currentRecordId)}/${encodeURIComponent(filename)}`);
-                        link.target = '_blank';
-                        link.rel = 'noopener';
-                        link.title = '点击预览/下载';
-                        link.textContent = filename;
+                        let nameElement;
+                        if (adminUnlocked) {
+                            nameElement = document.createElement('a');
+                            nameElement.href = getApiUrl(`/file/${encodeURIComponent(currentRecordId)}/${encodeURIComponent(filename)}`);
+                            nameElement.target = '_blank';
+                            nameElement.rel = 'noopener';
+                            nameElement.title = '点击预览/下载';
+                        } else {
+                            nameElement = document.createElement('span');
+                            nameElement.title = '输入管理密码后可下载';
+                        }
+                        nameElement.className = 'filename';
+                        nameElement.textContent = filename;
+                        item.appendChild(nameElement);
 
-                        const button = document.createElement('button');
-                        button.type = 'button';
-                        button.className = 'delete-btn';
-                        button.textContent = '删除';
-                        button.addEventListener('click', () => deleteFile(filename));
+                        if (adminUnlocked) {
+                            const button = document.createElement('button');
+                            button.type = 'button';
+                            button.className = 'delete-btn';
+                            button.textContent = '删除';
+                            button.addEventListener('click', () => deleteFile(filename));
+                            item.appendChild(button);
+                        }
 
-                        item.appendChild(link);
-                        item.appendChild(button);
                         container.appendChild(item);
                     });
                 }
@@ -836,6 +1149,38 @@
                     loadRecords();
                 } else {
                     showMessage(result.message, 'error');
+                }
+            } catch (error) {
+                showMessage('删除失败，请稍后重试', 'error');
+            }
+        }
+
+        // Delete the whole record (admin only)
+        async function deleteRecord() {
+            if (!currentRecordId) {
+                showMessage('请先选择一条记录', 'error');
+                return;
+            }
+            if (!confirm('确定要删除整条记录及其所有文件吗？此操作不可恢复。')) {
+                return;
+            }
+
+            try {
+                const formData = new FormData();
+                formData.append('record_id', currentRecordId);
+
+                const response = await fetch(getApiUrl('/delete-record'), {
+                    method: 'POST',
+                    body: formData
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    showMessage('记录已删除', 'success');
+                    exitEditMode();
+                    await loadRecords();
+                } else {
+                    showMessage(result.message || '删除失败', 'error');
                 }
             } catch (error) {
                 showMessage('删除失败，请稍后重试', 'error');

@@ -25,10 +25,27 @@ const MIME_TYPES = {
   txt: 'text/plain; charset=utf-8',
 };
 
-function json(data, status = 200) {
+// 访问密码提示会显示在浏览器 Basic Auth 弹窗的 realm 上
+const ACCESS_PASSWORD_HINT = '密码为:公司英文名u....t';
+const DEFAULT_ACCESS_PASSWORD = 'unisinsight';
+const ACCESS_COOKIE = 'ic_access';
+const ACCESS_TTL_SECONDS = 7 * 24 * 60 * 60;
+const ADMIN_COOKIE = 'ic_admin';
+const ADMIN_TTL_SECONDS = 8 * 60 * 60;
+
+function accessPassword(env) {
+  return env.ACCESS_PASSWORD || DEFAULT_ACCESS_PASSWORD;
+}
+
+function adminPassword(env) {
+  // 未单独配置 ADMIN_PASSWORD 时，复用访问密码；建议部署后单独设置
+  return env.ADMIN_PASSWORD || accessPassword(env);
+}
+
+function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...headers },
   });
 }
 
@@ -185,9 +202,181 @@ function basicCredential(user, password) {
   return `Basic ${btoa(binary)}`;
 }
 
-function isAuthorized(request, env) {
-  if (!env.ACCESS_PASSWORD) return true;
-  return request.headers.get('Authorization') === basicCredential('invoice', env.ACCESS_PASSWORD);
+function html(body, status = 200, headers = {}) {
+  return new Response(body, {
+    status,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', ...headers },
+  });
+}
+
+function toHex(buffer) {
+  return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function base64UrlEncode(text) {
+  return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlDecode(text) {
+  const padded = text.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (text.length % 4)) % 4);
+  return atob(padded);
+}
+
+async function signToken(secret, payload) {
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const signature = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
+  return toHex(signature);
+}
+
+function readCookie(request, name) {
+  const header = request.headers.get('Cookie') || '';
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=');
+    if (index < 0) continue;
+    if (part.slice(0, index).trim() === name) {
+      return decodeURIComponent(part.slice(index + 1).trim());
+    }
+  }
+  return null;
+}
+
+async function createToken(secret, type, ttlSeconds) {
+  const payload = base64UrlEncode(
+    JSON.stringify({ type, exp: Date.now() + ttlSeconds * 1000 }),
+  );
+  const signature = await signToken(secret, payload);
+  return `${payload}.${signature}`;
+}
+
+function cookieHeader(request, name, token, ttlSeconds) {
+  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+  return `${name}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ttlSeconds}${secure}`;
+}
+
+async function verifyToken(request, cookieName, secret, type) {
+  const token = readCookie(request, cookieName);
+  if (!token) return false;
+  const [payload, signature] = token.split('.');
+  if (!payload || !signature) return false;
+
+  try {
+    const data = JSON.parse(base64UrlDecode(payload));
+    if (data.type !== type || !data.exp || data.exp < Date.now()) return false;
+    const expected = await signToken(secret, payload);
+    return signature === expected;
+  } catch {
+    return false;
+  }
+}
+
+async function isAuthorized(request, env) {
+  if (request.headers.get('Authorization') === basicCredential('invoice', accessPassword(env))) {
+    return true;
+  }
+  return await verifyToken(request, ACCESS_COOKIE, accessPassword(env), 'access');
+}
+
+async function isAdmin(request, env) {
+  return await verifyToken(request, ADMIN_COOKIE, adminPassword(env), 'admin');
+}
+
+function handleLoginPage(error = '', status = 200) {
+  const errorHtml = error ? `<p class="error">${error}</p>` : '';
+  return html(`<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>访问验证 - 发票收集系统</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#667eea,#764ba2);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:16px;}
+.card{background:#fff;border-radius:16px;padding:32px;max-width:380px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+h1{font-size:20px;margin:0 0 8px;color:#333;text-align:center;}
+.hint{font-size:13px;color:#888;text-align:center;margin-bottom:24px;}
+label{display:block;font-size:14px;color:#555;margin-bottom:8px;}
+input{width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;border:2px solid #e0e0e0;border-radius:8px;}
+input:focus{outline:none;border-color:#667eea;}
+button{width:100%;margin-top:16px;padding:12px;border:none;border-radius:8px;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;font-size:16px;font-weight:600;cursor:pointer;}
+.error{margin-top:12px;padding:10px;border-radius:6px;background:#f8d7da;color:#721c24;font-size:13px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="card">
+<h1>🧾 发票收集系统</h1>
+<div class="hint">${ACCESS_PASSWORD_HINT}</div>
+<form method="post" action="/login">
+<label for="password">访问密码</label>
+<input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+<button type="submit">进入</button>
+</form>
+${errorHtml}
+</div>
+</body>
+</html>`, status);
+}
+
+async function handleLogin(request, env) {
+  let form;
+  try {
+    form = await request.formData();
+  } catch {
+    return handleLoginPage('请求格式错误', 400);
+  }
+  if (String(form.get('password') ?? '') !== accessPassword(env)) {
+    return handleLoginPage('访问密码错误', 403);
+  }
+  const token = await createToken(accessPassword(env), 'access', ACCESS_TTL_SECONDS);
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: '/',
+      'Set-Cookie': cookieHeader(request, ACCESS_COOKIE, token, ACCESS_TTL_SECONDS),
+    },
+  });
+}
+
+async function handleAdminUnlock(request, env) {
+  let form;
+  try {
+    form = await request.formData();
+  } catch {
+    return json({ success: false, message: '请求格式错误' }, 400);
+  }
+
+  const password = String(form.get('password') ?? '');
+  if (password !== adminPassword(env)) {
+    return json({ success: false, message: '管理密码错误' }, 403);
+  }
+
+  const token = await createToken(adminPassword(env), 'admin', ADMIN_TTL_SECONDS);
+  const cookie = cookieHeader(request, ADMIN_COOKIE, token, ADMIN_TTL_SECONDS);
+
+  return json({ success: true, message: '管理权限已解锁' }, 200, { 'Set-Cookie': cookie });
+}
+
+async function handleDeleteRecord(request, env) {
+  const form = await request.formData();
+  const recordId = safeSegment(String(form.get('record_id') ?? '').trim());
+  if (!recordId) {
+    return json({ success: false, message: '参数不完整' }, 400);
+  }
+
+  const objects = await listObjects(env, keyFor(recordId, ''));
+  if (objects.length === 0) {
+    return json({ success: false, message: '记录不存在' }, 404);
+  }
+
+  const keys = objects.map((object) => object.key);
+  for (let index = 0; index < keys.length; index += 1000) {
+    await env.BUCKET.delete(keys.slice(index, index + 1000));
+  }
+  return json({ success: true, message: '记录已删除' });
 }
 
 async function handleUpload(request, env) {
@@ -408,15 +597,36 @@ async function handleServeFile(request, env, recordId, filename) {
 export default {
   async fetch(request, env) {
     try {
-      if (!isAuthorized(request, env)) {
-        return new Response('Unauthorized', {
-          status: 401,
-          headers: { 'WWW-Authenticate': 'Basic realm="Invoice Collector", charset="UTF-8"' },
-        });
-      }
-
       const url = new URL(request.url);
       const path = url.pathname;
+
+      if (path === '/login' && request.method === 'GET') {
+        return handleLoginPage();
+      }
+      if (path === '/login' && request.method === 'POST') {
+        return await handleLogin(request, env);
+      }
+
+      if (!(await isAuthorized(request, env))) {
+        const acceptsHtml = (request.headers.get('Accept') || '').includes('text/html');
+        if (acceptsHtml || path === '/' || path === '/index.html') {
+          return new Response(null, { status: 302, headers: { Location: '/login' } });
+        }
+        return json(
+          { success: false, message: `访问密码错误。${ACCESS_PASSWORD_HINT}` },
+          401,
+          { 'WWW-Authenticate': 'Basic realm="Invoice Collector", charset="UTF-8"' },
+        );
+      }
+
+      const adminUnlocked = await isAdmin(request, env);
+
+      if (path === '/admin/status' && request.method === 'GET') {
+        return json({ admin: adminUnlocked });
+      }
+      if (path === '/admin/unlock' && request.method === 'POST') {
+        return await handleAdminUnlock(request, env);
+      }
 
       if (path === '/records' && request.method === 'GET') {
         return json(await getAllRecords(env));
@@ -432,6 +642,9 @@ export default {
 
       const fileMatch = path.match(/^\/file\/([^/]+)\/(.+)$/);
       if (fileMatch && request.method === 'GET') {
+        if (!adminUnlocked) {
+          return json({ success: false, message: '请输入管理密码以下载文件' }, 403);
+        }
         const recordId = safeSegment(decodeURIComponent(fileMatch[1]));
         const filename = decodeURIComponent(fileMatch[2]);
         if (!recordId || !filename || filename.includes('/')) {
@@ -444,7 +657,16 @@ export default {
         return await handleUpload(request, env);
       }
       if (path === '/delete-file' && request.method === 'POST') {
+        if (!adminUnlocked) {
+          return json({ success: false, message: '请输入管理密码以删除文件' }, 403);
+        }
         return await handleDeleteFile(request, env);
+      }
+      if (path === '/delete-record' && request.method === 'POST') {
+        if (!adminUnlocked) {
+          return json({ success: false, message: '请输入管理密码以删除记录' }, 403);
+        }
+        return await handleDeleteRecord(request, env);
       }
       if (path === '/update-info' && request.method === 'POST') {
         return await handleUpdateInfo(request, env);

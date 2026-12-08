@@ -2,9 +2,10 @@
 
 原 Flask 版本已改造为 Cloudflare Worker：
 
-- `worker.js`：全部 API（`/records`、`/record/:id`、`/upload`、`/delete-file`、`/update-info`、新增 `/file/:recordId/:filename`）
-- `static/index.html`：通过 Workers Static Assets 托管；已有文件名现在可直接点击预览/下载
+- `worker.js`：全部 API（`/records`、`/record/:id`、`/upload`、`/delete-file`、`/delete-record`、`/update-info`、`/file/:recordId/:filename`、`/admin/status`、`/admin/unlock`）
+- `static/index.html`：通过 Workers Static Assets 托管
 - R2 对象存储：文件放在 `archive/<recordId>/` 下，记录信息放在同目录的 `info.txt`
+- 已支持：侧边栏总金额 / 日期分组总金额 / 条目姓名、金额筛选（>= 目标值并升序）、管理密码解锁下载和删除、手机端适配
 
 ## 一、Cloudflare 后台需要配置什么
 
@@ -23,13 +24,19 @@
    - 已在 `wrangler.toml` 中配置 `assets.directory = "./static"`，部署时自动上传
    - `run_worker_first = true`：所有请求先过 Worker，便于统一鉴权
 
-4. **（强烈建议）设置访问密码**
-   - 项目接口原本没有鉴权，直接暴露到公网任何人都能上传/删除
-   - 执行：`npx wrangler secret put ACCESS_PASSWORD`，输入一个密码
-   - 设置后浏览器会弹出 Basic Auth 登录框，用户名固定 `invoice`，密码即你设置的值
-   - 不设置则保持无鉴权（不推荐）
+4. **设置访问密码**
+   - 当前默认访问密码为 `unisinsight`
+   - 未登录访问会跳转到 `/login` 页面，页面按你的要求显示提示：`密码为:公司英文名u....t`
+   - 登录成功写入 7 天有效的 HttpOnly 签名 Cookie；Basic Auth 仍可作为 API 回退（用户名 `invoice`）
+   - 正式使用建议覆盖：`npx wrangler secret put ACCESS_PASSWORD`，输入新密码；默认密码写在代码里，公开仓库务必覆盖
 
-5. **（可选）绑定自定义域名**
+5. **设置管理密码（解锁下载 / 删除）**
+   - 未解锁时只能查看记录、上传文件；解锁后才能下载文件、删除文件、删除整条记录
+   - 未配置 `ADMIN_PASSWORD` 时，管理密码复用访问密码（`unisinsight`）
+   - 建议单独设置：`npx wrangler secret put ADMIN_PASSWORD`
+   - 解锁后写入 8 小时有效的 HttpOnly 签名 Cookie，刷新页面仍保持解锁
+
+6. **（可选）绑定自定义域名**
    - Worker → Settings → Domains & Routes → Add Custom Domain
    - 或在 `wrangler.toml` 里取消 `routes` 注释并填写你的域名（域名需托管在 Cloudflare）
 
@@ -39,7 +46,8 @@
 npm install
 npx wrangler login
 npx wrangler r2 bucket create invoice-collector   # 若控制台已创建可跳过
-npx wrangler secret put ACCESS_PASSWORD           # 可选但强烈建议
+npx wrangler secret put ACCESS_PASSWORD           # 覆盖默认 unisinsight
+npx wrangler secret put ADMIN_PASSWORD            # 可选：单独设置管理密码
 npm run deploy
 ```
 
@@ -94,4 +102,6 @@ done
 - Workers 免费版：10 万请求/天、50 次子请求/请求；`getAllRecords` 用一次 R2 list（分页）拿到全部记录，不会随记录数增加子请求数。
 - 记录信息中的 `remark` 在 metadata 里最多保存 1000 字符，完整内容仍写入 `info.txt`。
 - 编辑已有记录时不允许修改「开票方名称」和「金额」（它们编码在记录 ID 里）；需要改就新建一条记录。
+- 默认访问密码 `unisinsight` 写在 `worker.js` 中，仅为了方便开箱使用；部署到公网前请务必用 secret 覆盖。
+- 管理解锁 Cookie 有效期 8 小时，过期后需重新输入管理密码。
 - 旧的 `Dockerfile` / `compose.yml` / `requirements.txt` 已不再使用，保留仅供参考。
